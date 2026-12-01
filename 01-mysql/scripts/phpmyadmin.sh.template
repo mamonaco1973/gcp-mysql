@@ -39,6 +39,9 @@ sudo unzip -o -q phpMyAdmin-5.2.3-all-languages.zip
 # Rename extracted folder to a clean, consistent name
 sudo mv phpMyAdmin-5.2.3-all-languages phpmyadmin
 
+# Create the template cache dir ($cfg['TempDir']); the zip doesn't ship it
+sudo mkdir -p /usr/share/phpmyadmin/tmp
+
 # Fix ownership so Apache (www-data) can read/write to it as needed
 sudo chown -R www-data:www-data /usr/share/phpmyadmin
 
