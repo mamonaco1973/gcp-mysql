@@ -110,17 +110,17 @@ def gutter_y(r):
 # id: (x, y, colour key, icon, title, subtitle[, "dashed"])
 NODES.update({
     "dl":       (COL[0], ROW[0], "navy", "file", "Downloads",
-                 "phpMyAdmin 5.2.2, Sakila"),
+                 "phpMyAdmin 5.2.3, Sakila"),
     "client":   (COL[1], ROW[0], "navy", "globe", "Browser",
                  "from the internet"),
     "secrets":  (COL[2], ROW[0], "store", "key", "Secret Manager",
                  "mysql-credentials"),
     "vm":       (COL[1], ROW[1], "amber", "monitor", "phpmyadmin-vm",
-                 "Ubuntu 24.04, e2-small, public IP"),
+                 "Ubuntu 26.04, e2-small, public IP"),
     "dns":      (COL[0], ROW[2], "navy", "network", "Cloud DNS private zone",
                  "mysql.internal.mysql-zone.local"),
     "srv":      (COL[1], ROW[2], "purple", "database", "Cloud SQL for MySQL",
-                 "MySQL 8.4, db-f1-micro, private IP"),
+                 "MySQL 9.7, db-f1-micro, private IP"),
 })
 
 dl, cli, sec = _r("dl"), _r("client"), _r("secrets")
@@ -141,7 +141,7 @@ EDGES = {
                  "MySQL :3306 (TLS)", vm[4] + 14, gutter_y(1) + 6, "start"),
 }
 
-ALT = ("A browser reaches phpmyadmin-vm, an Ubuntu 24.04 VM with a public IP, over HTTP. At boot the VM downloads phpMyAdmin and the Sakila sample database, loads Sakila into Cloud SQL for MySQL and serves phpMyAdmin, which connects on port 3306 over TLS. The instance has no public IP: it is reached over VPC peering on a private address, and a private Cloud DNS zone gives that address a name. The password is in Secret Manager.")
+ALT = ("A browser reaches phpmyadmin-vm, an Ubuntu 26.04 VM with a public IP, over HTTP. At boot the VM downloads phpMyAdmin and the Sakila sample database, loads Sakila into Cloud SQL for MySQL and serves phpMyAdmin, which connects on port 3306 over TLS. The instance has no public IP: it is reached over VPC peering on a private address, and a private Cloud DNS zone gives that address a name. The password is in Secret Manager.")
 
 # ------------------------------------------------------------------------------
 # Rendering

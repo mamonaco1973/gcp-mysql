@@ -2,21 +2,18 @@
 # ===============================================================================
 # FILE: validate.sh
 # ===============================================================================
-# Resolves and prints the phpMyAdmin endpoint and the internal MySQL DNS name.
-# Also waits for phpMyAdmin to become reachable before returning success.
+# Waits for phpMyAdmin to become reachable, then prints everything needed to
+# sign in: the phpMyAdmin URL, the MySQL host it is wired to, the user and
+# password, and the command to SSH to the VM.
 #
-# OUTPUT (SUMMARY):
-#   - phpMyAdmin URL
-#   - MySQL internal hostname
+# The password is read back from Secret Manager, which stays the source of
+# truth. If the lookup fails, the command to read it is printed instead.
 # ===============================================================================
 
-# ------------------------------------------------------------------------------
-# STRICT SHELL BEHAVIOR
-# ------------------------------------------------------------------------------
-#  -e  Exit immediately on error
-#  -u  Treat unset variables as errors
-#  -o pipefail  Fail pipelines if any command fails
-# ------------------------------------------------------------------------------
+# Enable strict shell behavior:
+#   -e  Exit immediately on error
+#   -u  Treat unset variables as errors
+#   -o pipefail  Fail pipelines if any command fails
 set -euo pipefail
 
 
@@ -25,8 +22,8 @@ set -euo pipefail
 # ===============================================================================
 PHPMYADMIN_INSTANCE_NAME="phpmyadmin-vm"
 PHPMYADMIN_ZONE="us-central1-a"
-
 MYSQL_DNS_NAME="mysql.internal.mysql-zone.local"
+SECRET_NAME="mysql-credentials"
 
 MAX_ATTEMPTS=30
 SLEEP_SECONDS=30
@@ -35,46 +32,74 @@ SLEEP_SECONDS=30
 # ===============================================================================
 # RESOLVE PHPMYADMIN PUBLIC IP
 # ===============================================================================
-PHPMYADMIN_IP="$(gcloud compute instances describe "${PHPMYADMIN_INSTANCE_NAME}" \
+PHPMYADMIN_IP="$(gcloud compute instances describe \
+  "${PHPMYADMIN_INSTANCE_NAME}" \
   --zone="${PHPMYADMIN_ZONE}" \
   --format="value(networkInterfaces[0].accessConfigs[0].natIP)")"
 
-if [[ -z "${PHPMYADMIN_IP}" ]]; then
-  echo "ERROR: Failed to resolve phpMyAdmin public IP address." >&2
+if [ -z "${PHPMYADMIN_IP}" ]; then
+  echo "ERROR: Could not resolve phpMyAdmin public IP."
+  echo "ERROR: Ensure instance '${PHPMYADMIN_INSTANCE_NAME}' exists."
   exit 1
 fi
 
-PHPMYADMIN_URL="http://${PHPMYADMIN_IP}"
-
-echo "NOTE: phpMyAdmin running at ${PHPMYADMIN_URL}"
+PHPMYADMIN_URL="http://${PHPMYADMIN_IP}/phpmyadmin/"
 
 
 # ===============================================================================
 # WAIT FOR PHPMYADMIN TO BECOME REACHABLE
 # ===============================================================================
-echo "NOTE: Waiting for phpMyAdmin to become available at ${PHPMYADMIN_URL}..."
+# Checks /phpmyadmin/ itself: Apache answers / with a redirect page before
+# phpMyAdmin is in place.
+# ===============================================================================
+echo "NOTE: Waiting for phpMyAdmin to become available:"
 
-ATTEMPT=1
-until curl -s --head --fail "${PHPMYADMIN_URL}" >/dev/null; do
-  if [[ "${ATTEMPT}" -ge "${MAX_ATTEMPTS}" ]]; then
-    echo "ERROR: phpMyAdmin did not become available after ${MAX_ATTEMPTS} attempts." \
-      >&2
+attempt=1
+until curl -sS --fail "${PHPMYADMIN_URL}" >/dev/null 2>&1; do
+  if [ "${attempt}" -ge "${MAX_ATTEMPTS}" ]; then
+    echo "ERROR: phpMyAdmin did not become available after" \
+         "${MAX_ATTEMPTS} attempts."
+    echo "ERROR: Last checked URL: ${PHPMYADMIN_URL}"
     exit 1
   fi
 
-  echo "WARNING: phpMyAdmin not reachable. Retrying in ${SLEEP_SECONDS}s..." >&2
+  echo "NOTE: phpMyAdmin not reachable yet. Retry ${attempt}/${MAX_ATTEMPTS}."
   sleep "${SLEEP_SECONDS}"
-  ATTEMPT=$((ATTEMPT + 1))
+  attempt=$((attempt + 1))
 done
 
 
 # ===============================================================================
-# FINAL OUTPUT (CONSISTENT SUMMARY)
+# READ CREDENTIALS FROM SECRET MANAGER
+# ===============================================================================
+# The secret is JSON {username, password}.
+# ===============================================================================
+read -r DB_USER DB_PASSWORD <<<"$(gcloud secrets versions access latest \
+  --secret="${SECRET_NAME}" 2>/dev/null \
+  | jq -r '"\(.username) \(.password)"' 2>/dev/null || true)" || true
+
+DB_USER="${DB_USER:-sysadmin}"
+DB_PASSWORD="${DB_PASSWORD:-<unavailable> - run: gcloud secrets versions \
+access latest --secret=${SECRET_NAME}}"
+
+
+# ===============================================================================
+# OUTPUT SUMMARY
+# ===============================================================================
+# phpMyAdmin is wired to the MySQL host, so its sign-in form only asks for
+# the username and password.
 # ===============================================================================
 echo ""
-echo "===============================================================================" 
-echo "BUILD RESULTS"
-echo "===============================================================================" 
-echo "phpMyAdmin URL        : ${PHPMYADMIN_URL}"
-echo "MySQL Hostname (DNS)  : ${MYSQL_DNS_NAME}"
-echo "===============================================================================" 
+echo "========================================"
+echo "BUILD VALIDATION RESULTS"
+echo "========================================"
+echo ""
+printf "%-24s %s\n" "NOTE: phpMyAdmin URL:" "${PHPMYADMIN_URL}"
+echo ""
+printf "%-24s %s\n" "NOTE: MySQL host:"     "${MYSQL_DNS_NAME}"
+printf "%-24s %s\n" "NOTE: Username:"       "${DB_USER}"
+printf "%-24s %s\n" "NOTE: Password:"       "${DB_PASSWORD}"
+echo ""
+printf "%-24s %s\n" "NOTE: VM SSH:" \
+  "gcloud compute ssh ${PHPMYADMIN_INSTANCE_NAME} --zone ${PHPMYADMIN_ZONE}"
+echo ""

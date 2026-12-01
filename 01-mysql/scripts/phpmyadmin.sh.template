@@ -1,6 +1,19 @@
 #!/bin/bash
 
 # ---------------------------------------------------------------
+# USE THE REGIONAL GCE MIRROR FOR SECURITY UPDATES
+# ---------------------------------------------------------------
+# The image already pulls the main archive from <region>.gce.archive.ubuntu.com
+# but still sends security updates to security.ubuntu.com. Point security at
+# the same mirror (it carries -security too) so a slow or unreachable
+# security.ubuntu.com can't stall apt for the whole boot.
+APT_SOURCES="/etc/apt/sources.list.d/ubuntu.sources"
+GCE_MIRROR=$(grep -m1 -o 'http://[a-z0-9-]*\.gce\.archive\.ubuntu\.com' "$APT_SOURCES")
+if [ -n "$GCE_MIRROR" ]; then
+  sed -i "s#http://security.ubuntu.com#$GCE_MIRROR#g" "$APT_SOURCES"
+fi
+
+# ---------------------------------------------------------------
 # UPDATE & INSTALL WEB + PHP + MYSQL CLIENT TOOLS
 # ---------------------------------------------------------------
 
@@ -8,7 +21,7 @@
 sudo apt update -y
 
 # Install Apache web server, PHP, required PHP extensions, unzip, and MySQL CLI tools (no server)
-sudo apt install apache2 php php-mysql php-mbstring php-zip php-gd php-json php-curl php-xml unzip mysql-client-core-8.0 -y
+sudo apt install apache2 php php-mysql php-mbstring php-zip php-gd php-json php-curl php-xml unzip mysql-client -y
 
 # ---------------------------------------------------------------
 # DOWNLOAD & DEPLOY PHPMYADMIN
@@ -17,14 +30,14 @@ sudo apt install apache2 php php-mysql php-mbstring php-zip php-gd php-json php-
 # Move to Apache's shared web resource directory
 cd /usr/share
 
-# Download phpMyAdmin 5.2.2 from official source (zip archive)
-sudo wget https://files.phpmyadmin.net/phpMyAdmin/5.2.2/phpMyAdmin-5.2.2-all-languages.zip
+# Download phpMyAdmin 5.2.3 from official source (zip archive)
+sudo wget https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyAdmin-5.2.3-all-languages.zip
 
 # Unzip silently and overwrite without prompting (-o = overwrite, -q = quiet)
-sudo unzip -o -q phpMyAdmin-5.2.2-all-languages.zip
+sudo unzip -o -q phpMyAdmin-5.2.3-all-languages.zip
 
 # Rename extracted folder to a clean, consistent name
-sudo mv phpMyAdmin-5.2.2-all-languages phpmyadmin
+sudo mv phpMyAdmin-5.2.3-all-languages phpmyadmin
 
 # Fix ownership so Apache (www-data) can read/write to it as needed
 sudo chown -R www-data:www-data /usr/share/phpmyadmin
@@ -131,5 +144,5 @@ mysql -h "$MYSQL_HOST" -u "$USER" -p"$PASSWORD" < /usr/share/phpmyadmin/sql/crea
 
 # ---------------------------------------------------------------------
 # DONE — phpMyAdmin is live at http://<your-server-ip>/phpmyadmin
-# Log in using: sysadmin@mysql-instance-qbge.mysql.database.azure.com
+# Log in as sysadmin; the password is in Secret Manager (mysql-credentials)
 # ---------------------------------------------------------------------

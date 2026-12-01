@@ -4,7 +4,7 @@
 # Provisions a private Google Cloud SQL MySQL instance and supporting resources.
 #
 # This module:
-#   - Creates a MySQL 8.0 Cloud SQL instance with private IP only
+#   - Creates a MySQL 9.7 Cloud SQL instance with private IP only
 #   - Configures backups and a defined maintenance window
 #   - Creates a SQL admin user with a generated password
 #   - Exposes the database via private Cloud DNS
@@ -19,17 +19,18 @@
 # ===============================================================================
 # CLOUD SQL INSTANCE: MYSQL
 # ===============================================================================
-# - Managed MySQL 8.0 database using private networking only
+# - Managed MySQL 9.7 database using private networking only
 # - Attached to a custom VPC via Private Service Access
 # - Includes backup and maintenance policies
 # ===============================================================================
 resource "google_sql_database_instance" "mysql" {
   name             = "mysql-instance"
-  database_version = "MYSQL_8_4"
+  database_version = "MYSQL_9_7"
   region           = "us-central1"
 
   settings {
-    tier = "db-f1-micro"
+    edition = "ENTERPRISE"  # Enterprise Plus rejects shared-core tiers
+    tier    = "db-f1-micro"
 
     ip_configuration {
       ipv4_enabled    = false

@@ -4,7 +4,7 @@
 # Deploys a lightweight Ubuntu VM to host phpMyAdmin (or similar admin tooling).
 #
 # This module:
-#   - Provisions an Ubuntu 24.04 VM in the MySQL VPC/subnet
+#   - Provisions an Ubuntu 26.04 VM in the MySQL VPC/subnet
 #   - Assigns a public IP for browser access and SSH administration
 #   - Injects MySQL connection details via a startup script template
 #   - Applies firewall tags to match HTTP/SSH firewall rules
@@ -17,7 +17,7 @@
 
 
 # ===============================================================================
-# COMPUTE INSTANCE: PHPMYADMIN VM (UBUNTU 24.04)
+# COMPUTE INSTANCE: PHPMYADMIN VM (UBUNTU 26.04)
 # ===============================================================================
 # - Hosts phpMyAdmin and related tooling
 # - Uses a startup script to configure access to the MySQL instance
@@ -31,7 +31,7 @@ resource "google_compute_instance" "phpmyadmin_vm" {
   # =============================================================================
   # BOOT DISK
   # =============================================================================
-  # - Boots from the latest Ubuntu 24.04 LTS image in the selected family
+  # - Boots from the latest Ubuntu 26.04 LTS image in the selected family
   # =============================================================================
   boot_disk {
     initialize_params {
@@ -102,12 +102,12 @@ resource "google_compute_instance" "phpmyadmin_vm" {
 
 
 # ===============================================================================
-# DATA SOURCE: UBUNTU 24.04 LTS IMAGE
+# DATA SOURCE: UBUNTU 26.04 LTS IMAGE
 # ===============================================================================
-# - Resolves the latest Ubuntu 24.04 LTS image from the official project
+# - Resolves the latest Ubuntu 26.04 LTS image from the official project
 # - Using the family ensures patch updates are automatically selected
 # ===============================================================================
 data "google_compute_image" "ubuntu_latest" {
-  family  = "ubuntu-2404-lts-amd64"
+  family  = "ubuntu-2604-lts-amd64"
   project = "ubuntu-os-cloud"
 }
