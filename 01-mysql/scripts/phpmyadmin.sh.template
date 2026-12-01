@@ -39,9 +39,6 @@ sudo unzip -o -q phpMyAdmin-5.2.3-all-languages.zip
 # Rename extracted folder to a clean, consistent name
 sudo mv phpMyAdmin-5.2.3-all-languages phpmyadmin
 
-# Create the template cache dir ($cfg['TempDir']); the zip doesn't ship it
-sudo mkdir -p /usr/share/phpmyadmin/tmp
-
 # Fix ownership so Apache (www-data) can read/write to it as needed
 sudo chown -R www-data:www-data /usr/share/phpmyadmin
 
@@ -87,11 +84,22 @@ sudo sed -i "s|\(\$cfg\['blowfish_secret'\] = \).*|\1'$(openssl rand -hex 16)';|
 # Update the MySQL host in config.inc.php to point to the remote server
 sudo sed -i "s|\(\$cfg\['Servers'\]\[\$i\]\['host'\] = \).*|\1'$MYSQL_HOST';|" /usr/share/phpmyadmin/config.inc.php
 
-# Force SSL connection to MySQL server
+# Force SSL connection to MySQL server, and keep the template cache in /var:
+# Ubuntu 26.04 runs apache2 with ProtectSystem=full, so /usr is read-only to
+# PHP and the default TempDir (/usr/share/phpmyadmin/tmp) can't be written.
 sudo tee -a /usr/share/phpmyadmin/config.inc.php > /dev/null <<'EOF'
 $cfg['Servers'][$i]['ssl'] = true;
 $cfg['Servers'][$i]['ssl_verify'] = false;
+$cfg['TempDir'] = '/var/lib/phpmyadmin/tmp';
 EOF
+sudo mkdir -p /var/lib/phpmyadmin/tmp
+sudo chown -R www-data:www-data /var/lib/phpmyadmin
+
+# apache2 also runs with MemoryDenyWriteExecute=yes, so PCRE JIT can't
+# allocate memory and PHP logs a warning on every request. Turn JIT off.
+for d in /etc/php/*/apache2/conf.d; do
+  echo "pcre.jit=0" | sudo tee "$d/99-pcre-jit.ini" > /dev/null
+done
 
 # ---------------------------------------------------------------
 # REPLACE DEFAULT INDEX.HTML WITH REDIRECT TO /phpmyadmin
